@@ -264,9 +264,8 @@
   // HARİTA KURULUMU (403 engeli olmayan hızlı Carto + Esri Deniz & Uydu katmanları)
   const map = L.map('map', { zoomControl: true }).setView([40.875, 29.095], 12);
 
-  const cartoLayer = L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
-    attribution: '&copy; CARTO &copy; OpenStreetMap | Ada Gazetesi',
-    subdomains: 'abcd', maxZoom: 19
+  const cartoLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
+    attribution: '&copy; Esri | Ada Gazetesi', maxZoom: 19
   }).addTo(map);
 
   const oceanLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Ocean/World_Ocean_Base/MapServer/tile/{z}/{y}/{x}', {
