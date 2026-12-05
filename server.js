@@ -118,7 +118,7 @@ async function pollMyShipTrackingAPI() {
     const list = Array.isArray(json.data) ? json.data : [];
     const now = Date.now();
     for (const item of list) {
-      const isFishing = item.vtype === 3 || item.vtype === 30;
+      const isFishing = item.vtype === 10 || item.vtype === 30;
       if (ONLY_FISHING && !isFishing) continue;
 
       const vessel = {
@@ -194,7 +194,7 @@ app.get('/vessels.json', (req, res) => {
       continue;
     }
     if (!v.lat || !v.lng) continue;
-    if (ONLY_FISHING && v.vtype !== 30 && v.vtype !== 3) continue;
+    if (ONLY_FISHING && v.vtype !== 30 && v.vtype !== 10) continue;
 
     if (
       v.lat >= ADALAR_BOX.minlat && v.lat <= ADALAR_BOX.maxlat &&
