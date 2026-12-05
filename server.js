@@ -89,20 +89,33 @@ async function checkAndAlertTelegram(v) {
 
 async function pollMyShipTrackingAPI() {
   if (DATA_MODE !== 'API') return;
-  if (!MYSHIPTRACKING_API_KEY) {
+  const apiKey = MYSHIPTRACKING_API_KEY.trim();
+  if (!apiKey) {
     lastPollStatus = 'MYSHIPTRACKING_API_KEY girilmedi';
     return;
   }
 
   const url = `https://api.myshiptracking.com/api/v2/vessel/zone` +
     `?minlat=${ADALAR_BOX.minlat}&maxlat=${ADALAR_BOX.maxlat}` +
-    `&minlon=${ADALAR_BOX.minlon}&maxlon=${ADALAR_BOX.maxlon}&minutesBack=15`;
+    `&minlon=${ADALAR_BOX.minlon}&maxlon=${ADALAR_BOX.maxlon}&minutesBack=60`;
 
   try {
-    const res = await fetch(url, { headers: { 'x-api-key': MYSHIPTRACKING_API_KEY } });
+    const res = await fetch(url, {
+      headers: {
+        'Authorization': `Bearer ${apiKey}`,
+        'x-api-key': apiKey,
+        'Accept': 'application/json'
+      }
+    });
     const json = await res.json();
-    const list = Array.isArray(json.data) ? json.data : [];
 
+    if (!res.ok || json.status === 'error') {
+      lastPollStatus = `API Hatası (HTTP ${res.status}): ${json.code || ''} - ${json.message || JSON.stringify(json)}`;
+      console.error('[API]', lastPollStatus);
+      return;
+    }
+
+    const list = Array.isArray(json.data) ? json.data : [];
     const now = Date.now();
     for (const item of list) {
       const isFishing = item.vtype === 3 || item.vtype === 30;
@@ -127,7 +140,7 @@ async function pollMyShipTrackingAPI() {
     lastPollStatus = `OK (${list.length} gemi, ${new Date().toLocaleTimeString('tr-TR')})`;
     console.log(`[API] ${lastPollStatus}`);
   } catch (err) {
-    lastPollStatus = `Hata: ${err.message}`;
+    lastPollStatus = `Bağlantı Hatası: ${err.message}`;
     console.error('[API] Veri çekme hatası:', err.message);
   }
 }
