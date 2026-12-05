@@ -1,0 +1,594 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ada Gazetesi — Adalar Canlı Gırgır & Yasak Bölge Takip Sistemi</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    :root {
+      --navy: #0f172a; --slate: #1e293b; --border: #334155;
+      --red: #dc2626; --orange: #ea580c; --green: #16a34a; --blue: #2563eb;
+      --bg: #f8fafc; --card: #ffffff; --text: #0f172a; --muted: #64748b;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg); color: var(--text);
+      height: 100vh; display: flex; flex-direction: column; overflow: hidden;
+    }
+    header {
+      background: var(--navy); color: #fff; padding: 10px 16px;
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 12px; flex-wrap: wrap; border-bottom: 3px solid var(--red); z-index: 1000;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand-badge {
+      background: var(--red); color: #fff; font-weight: 800; font-size: 12px;
+      padding: 4px 8px; border-radius: 4px; letter-spacing: 0.5px;
+    }
+    .brand h1 { font-size: 16px; font-weight: 700; }
+    .brand small { display: block; font-size: 11px; color: #94a3b8; }
+    .header-controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .pill {
+      font-size: 12px; padding: 5px 10px; border-radius: 999px;
+      background: var(--slate); border: 1px solid var(--border); color: #e2e8f0;
+      display: inline-flex; align-items: center; gap: 6px;
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: #22c55e; animation: pulse 1.5s infinite; }
+    @keyframes pulse { 0%,100%{opacity:1;transform:scale(1);} 50%{opacity:0.4;transform:scale(1.25);} }
+    button.btn {
+      cursor: pointer; border: none; border-radius: 6px;
+      padding: 6px 12px; font-size: 12px; font-weight: 600; transition: 0.15s;
+    }
+    .btn-mode { background: #2563eb; color: #fff; }
+    .btn-mode.active { background: #f59e0b; color: #111827; }
+    .btn-dark { background: var(--slate); color: #e2e8f0; border: 1px solid var(--border); }
+    .btn-danger { background: var(--red); color: #fff; }
+    .btn-success { background: var(--green); color: #fff; }
+    .btn-sm { padding: 4px 8px; font-size: 11px; }
+
+    #alert-banner {
+      display: none; background: #991b1b; color: #fff; padding: 8px 16px;
+      font-size: 13px; font-weight: 600; align-items: center; justify-content: space-between; gap: 10px; z-index: 999;
+    }
+    #alert-banner.show { display: flex; }
+
+    .main { flex: 1; display: flex; min-height: 0; position: relative; }
+    #map { flex: 1; height: 100%; z-index: 1; }
+    .sidebar {
+      width: 390px; max-width: 100%; background: var(--card);
+      border-left: 1px solid #e2e8f0; display: flex; flex-direction: column; overflow-y: auto; z-index: 500;
+    }
+    .section { padding: 12px 14px; border-bottom: 1px solid #e2e8f0; }
+    .section h2 {
+      font-size: 13px; text-transform: uppercase; letter-spacing: 0.5px; color: var(--muted);
+      margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center;
+    }
+    .stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .stat-box { background: #f1f5f9; padding: 8px; border-radius: 8px; text-align: center; }
+    .stat-box.danger { background: #fef2f2; color: var(--red); border: 1px solid #fecaca; }
+    .stat-val { font-size: 20px; font-weight: 800; }
+    .stat-lbl { font-size: 11px; color: var(--muted); }
+
+    .vessel-card {
+      border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px;
+      margin-bottom: 8px; cursor: pointer; transition: 0.15s; background: #fff;
+    }
+    .vessel-card:hover { border-color: var(--blue); }
+    .vessel-card.violation { border-left: 4px solid var(--red); background: #fff5f5; }
+    .vessel-card.warning { border-left: 4px solid var(--orange); background: #fff7ed; }
+    .vessel-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+    .vessel-name { font-weight: 700; font-size: 13px; }
+    .tag { font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 4px; color: #fff; }
+    .tag-red { background: var(--red); }
+    .tag-orange { background: var(--orange); }
+    .tag-green { background: var(--green); }
+    .vessel-meta { font-size: 11px; color: #475569; line-height: 1.5; }
+
+    .editor-only { display: none; }
+    body.editor-mode .editor-only { display: block; }
+    .editor-box {
+      background: #fffbeb; border: 1px solid #fde68a; border-radius: 8px; padding: 10px; font-size: 12px;
+    }
+    .drone-card {
+      background: #0f172a; color: #f8fafc; border-radius: 8px; padding: 10px; font-size: 12px; margin-top: 8px;
+    }
+    .drone-card select {
+      width: 100%; margin: 6px 0; padding: 6px; border-radius: 6px;
+      border: 1px solid #334155; background: #1e293b; color: #fff; font-size: 12px;
+    }
+    .drone-metrics { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 6px; }
+    .dm-item { background: #1e293b; padding: 6px 8px; border-radius: 6px; }
+    .dm-item small { display: block; color: #94a3b8; font-size: 10px; }
+    .dm-item strong { font-size: 13px; }
+    .status-ok { color: #4ade80; } .status-warn { color: #facc15; } .status-bad { color: #f87171; }
+
+    .log-item { font-size: 11px; padding: 6px 0; border-bottom: 1px dashed #e2e8f0; color: #334155; }
+    .btn-row { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+    .legend { font-size: 11px; color: #475569; display: flex; flex-direction: column; gap: 4px; }
+    .legend span { display: flex; align-items: center; gap: 6px; }
+    .swatch { width: 14px; height: 10px; display: inline-block; border-radius: 2px; }
+
+    #toast {
+      position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%);
+      background: #0f172a; color: #fff; padding: 10px 16px; border-radius: 8px;
+      font-size: 12px; font-weight: 600; display: none; z-index: 9999; box-shadow: 0 6px 20px rgba(0,0,0,0.25);
+    }
+    @media (max-width: 820px) {
+      .main { flex-direction: column; }
+      #map { height: 52vh; flex: none; }
+      .sidebar { width: 100%; height: 48vh; border-left: none; border-top: 1px solid #cbd5e1; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <span class="brand-badge">ADA GAZETESİ</span>
+    <div>
+      <h1>Adalar Canlı Gırgır & Yasak Bölge Takip Haritası</h1>
+      <small>6/1 Numaralı Su Ürünleri Tebliği (2024/20 — Harita-23) Resmi Sınırları</small>
+    </div>
+  </div>
+  <div class="header-controls">
+    <span class="pill"><span class="dot"></span> <span id="feed-status">Bağlanıyor...</span></span>
+    <button id="btn-sound" class="btn btn-dark editor-only" onclick="toggleSound()">🔇 Alarm Sesi: Kapalı</button>
+    <button id="btn-mode-toggle" class="btn btn-mode" onclick="toggleEditorMode()">Editör Moduna Geç</button>
+  </div>
+</header>
+
+<div id="alert-banner">
+  <span id="alert-text">⚠️ YASAK BÖLGEDE AKTİF GIRGIR TESPİT EDİLDİ!</span>
+  <button class="btn btn-sm btn-dark" onclick="focusFirstViolation()">Haritada Göster</button>
+</div>
+
+<div class="main">
+  <div id="map"></div>
+
+  <aside class="sidebar">
+    <div class="section">
+      <div class="stats-grid">
+        <div class="stat-box">
+          <div class="stat-val" id="stat-total">0</div>
+          <div class="stat-lbl">İzlenen Tekne</div>
+        </div>
+        <div class="stat-box danger">
+          <div class="stat-val" id="stat-violations">0</div>
+          <div class="stat-lbl">Yasak Bölgede</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-val" id="stat-time">--:--</div>
+          <div class="stat-lbl">Son Güncelleme</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="section editor-only">
+      <h2>Haber Merkezi & DJI Mini 4K Görev Paneli</h2>
+      <div class="editor-box">
+        <strong>Hızlı Araçlar:</strong> Haritadan bir tekneye tıklayarak haber taslağı çıkarın veya AIS'i kapalı bir gırgırı haritaya manuel işaretleyin.
+        <div class="btn-row">
+          <button id="btn-manual-pin" class="btn btn-sm btn-danger" onclick="toggleManualPinMode()">📍 AIS Kapalı Tekne İşaretle</button>
+          <button class="btn btn-sm btn-dark" onclick="exportLogsCSV()">⬇️ İhlal Kaydı (CSV)</button>
+        </div>
+      </div>
+
+      <div class="drone-card">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <strong>🚁 DJI Mini 4K Hedef Hesaplayıcı</strong>
+          <span style="font-size:10px; color:#94a3b8;">246g • Max 38 km/s Rüzgar</span>
+        </div>
+        <label style="font-size:11px; color:#cbd5e1; display:block; margin-top:6px;">Kalkış Noktası Seçin:</label>
+        <select id="drone-base" onchange="updateDroneCard()">
+          <option value="40.8588,29.1066">Büyükada — Dilburnu / Güneybatı Kıyı</option>
+          <option value="40.8746,29.1277">Büyükada — Merkez İskele</option>
+          <option value="40.8695,29.0885">Heybeliada — Çamlimanı / Güney</option>
+          <option value="40.8805,29.0706">Burgazada — Kıyı / İskele</option>
+          <option value="40.9082,29.0488">Kınalıada — Batı / İskele</option>
+          <option value="40.8515,29.1445">Sedef Adası — Kıyı</option>
+        </select>
+
+        <div id="drone-target-info" style="font-size:11px; color:#94a3b8; margin-top:4px;">
+          Hesaplama için haritadan veya listeden bir tekne seçin.
+        </div>
+
+        <div class="drone-metrics" id="drone-metrics" style="display:none;">
+          <div class="dm-item"><small>HEDEF MESAFE</small><strong id="dm-dist">-</strong></div>
+          <div class="dm-item"><small>PUSULA AÇISI (KERTERİZ)</small><strong id="dm-bearing">-</strong></div>
+          <div class="dm-item"><small>TAHMİNİ UÇUŞ (GİDİŞ)</small><strong id="dm-eta">-</strong></div>
+          <div class="dm-item"><small>MİNİ 4K MENZİL DURUMU</small><strong id="dm-status">-</strong></div>
+        </div>
+        <div id="drone-actions" class="btn-row" style="display:none;">
+          <button class="btn btn-sm btn-success" onclick="copyNewsDraft()">📋 Haber / İhbar Taslağı Kopyala</button>
+          <a id="gmaps-link" href="#" target="_blank" class="btn btn-sm btn-dark" style="text-decoration:none;">🗺️ Hedef Konum</a>
+        </div>
+        <div style="font-size:10px; color:#94a3b8; margin-top:8px; line-height:1.4;">
+          ⚠️ <strong>Saha Hatırlatma:</strong> DJI Fly &gt; Kamera ayarlarından <em>Video Subtitles (.SRT)</em> açık olsun. Mini 4K'da ön/yan engel sensörü yoktur; uçuş öncesi SHGM İHA haritası ve rüzgar (&lt;38 km/s) kontrol edilmelidir.
+        </div>
+      </div>
+    </div>
+
+    <div class="section">
+      <h2>Bölgedeki Tekneler</h2>
+      <div id="vessel-list">
+        <div class="log-item">Canlı veri bekleniyor...</div>
+      </div>
+    </div>
+
+    <div class="section">
+      <h2>Son İhlal Günlüğü</h2>
+      <div id="violation-log">
+        <div class="log-item">Sistem başlatıldı, yasak bölge izleniyor...</div>
+      </div>
+    </div>
+
+    <div class="section">
+      <h2>Harita Sınırları & Hukuki Dayanak</h2>
+      <div class="legend">
+        <span><i class="swatch" style="background:rgba(220,38,38,0.35); border:2px solid #dc2626;"></i> Resmi Gırgır Yasağı (6/1 Tebliğ Harita-23)</span>
+        <span><i class="swatch" style="background:rgba(234,88,12,0.30); border:2px dashed #ea580c;"></i> Tavşan Adası Hassas Koruma Alanı (Referans)</span>
+        <span><i class="swatch" style="background:#dc2626; border-radius:50%;"></i> Yasak Bölgede İhlal / Avlanma Şüphesi</span>
+        <span><i class="swatch" style="background:#16a34a; border-radius:50%;"></i> Yasak Bölge Dışında Normal Seyir</span>
+      </div>
+    </div>
+  </aside>
+</div>
+
+<div id="toast"></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+  const params = new URLSearchParams(window.location.search);
+  const isDemoMode = params.get('demo') === '1';
+  const LIVE_FEED_URL = isDemoMode ? "" : "/vessels.json";
+
+  // 6/1 Numaralı Tebliğ (2024/20) Harita-23 Resmi 5 Köşe Noktası
+  const OFFICIAL_BAN_POLYGON = [
+    [40.961400, 29.072117], // 1. Caddebostan Sahili
+    [40.892100, 29.016900], // 2. Kınalıada Kuzeybatısı
+    [40.832183, 29.122800], // 3. Büyükada Güney Açığı
+    [40.848200, 29.150100], // 4. Sedef Adası Doğu Ucu
+    [40.901300, 29.157600]  // 5. Kartal Sahili
+  ];
+
+  const TAVSAN_CENTER = [40.8186, 29.1117];
+  const TAVSAN_RADIUS_M = 1570;
+
+  let isEditorMode = false, soundEnabled = false, manualPinMode = false;
+  let selectedVesselId = null;
+  let vessels = {}, vesselMarkers = {}, vesselTracks = {}, violationLogs = [];
+  let droneLine = null, droneBaseMarker = null;
+
+  // HARİTA KURULUMU (403 engeli olmayan hızlı Carto + Esri Deniz & Uydu katmanları)
+  const map = L.map('map', { zoomControl: true }).setView([40.875, 29.095], 12);
+
+  const cartoLayer = L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+    attribution: '&copy; CARTO &copy; OpenStreetMap | Ada Gazetesi',
+    subdomains: 'abcd', maxZoom: 19
+  }).addTo(map);
+
+  const oceanLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Ocean/World_Ocean_Base/MapServer/tile/{z}/{y}/{x}', {
+    attribution: '&copy; Esri Deniz Haritası | Ada Gazetesi', maxZoom: 16
+  });
+
+  const satLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+    attribution: '&copy; Esri Uydu | Ada Gazetesi', maxZoom: 18
+  });
+
+  const openSeaMap = L.tileLayer('https://tiles.openseamap.org/seamark/{z}/{x}/{y}.png', {
+    attribution: '&copy; OpenSeaMap'
+  }).addTo(map);
+
+  L.control.layers(
+    { "Adalar Haritası (Standart)": cartoLayer, "Deniz & Derinlik Haritası": oceanLayer, "Uydu Görünümü": satLayer },
+    { "Deniz Fenerleri / İşaretler (OpenSeaMap)": openSeaMap },
+    { position: 'topleft' }
+  ).addTo(map);
+
+  L.polygon(OFFICIAL_BAN_POLYGON, {
+    color: '#dc2626', weight: 2.5, fillColor: '#dc2626', fillOpacity: 0.16
+  }).addTo(map).bindPopup('<strong>RESMİ GIRGIR YASAĞI ALANI</strong><br>6/1 Numaralı Tebliğ (2024/20) Harita-23');
+
+  L.circle(TAVSAN_CENTER, {
+    radius: TAVSAN_RADIUS_M, color: '#ea580c', weight: 2, dashArray: '6, 6', fillColor: '#ea580c', fillOpacity: 0.14
+  }).addTo(map).bindPopup('<strong>Tavşan (Balıkçı) Adası</strong><br>Kesin Korunacak Hassas Alan (Referans Sınır)');
+
+  function isPointInPolygon(lat, lng, poly) {
+    let inside = false;
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      const xi = poly[i][0], yi = poly[i][1], xj = poly[j][0], yj = poly[j][1];
+      const intersect = ((yi > lng) !== (yj > lng)) && (lat < (xj - xi) * (lng - yi) / (yj - yi) + xi);
+      if (intersect) inside = !inside;
+    }
+    return inside;
+  }
+
+  function haversineMeters(lat1, lon1, lat2, lon2) {
+    const R = 6371000, toRad = d => d * Math.PI / 180;
+    const dLat = toRad(lat2 - lat1), dLon = toRad(lon2 - lon1);
+    const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+    return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  }
+
+  function calculateBearing(lat1, lon1, lat2, lon2) {
+    const toRad = d => d * Math.PI / 180, toDeg = r => r * 180 / Math.PI;
+    const y = Math.sin(toRad(lon2 - lon1)) * Math.cos(toRad(lat2));
+    const x = Math.cos(toRad(lat1)) * Math.sin(toRad(lat2)) - Math.sin(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.cos(toRad(lon2 - lon1));
+    return (toDeg(Math.atan2(y, x)) + 360) % 360;
+  }
+
+  function bearingToCompass(deg) { return ['K','KD','D','GD','G','GB','B','KB'][Math.round(deg / 45) % 8]; }
+
+  function toDMS(deg, isLat) {
+    const dir = isLat ? (deg >= 0 ? 'K' : 'G') : (deg >= 0 ? 'D' : 'B');
+    const abs = Math.abs(deg), d = Math.floor(abs), mF = (abs - d) * 60, m = Math.floor(mF), s = ((mF - m) * 60).toFixed(1);
+    return `${d}°${String(m).padStart(2,'0')}'${s}"${dir}`;
+  }
+
+  function playAlarmBeep() {
+    if (!soundEnabled || !isEditorMode) return;
+    try {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const osc = ctx.createOscillator(), gain = ctx.createGain();
+      osc.type = 'sine'; osc.frequency.setValueAtTime(880, ctx.currentTime);
+      gain.gain.setValueAtTime(0.12, ctx.currentTime);
+      osc.connect(gain); gain.connect(ctx.destination);
+      osc.start(); osc.stop(ctx.currentTime + 0.22);
+    } catch (e) {}
+  }
+
+  function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg; t.style.display = 'block';
+    setTimeout(() => { t.style.display = 'none'; }, 2800);
+  }
+
+  function updateVessels(incomingList, syncRemovals = true) {
+    const nowStr = new Date().toLocaleTimeString('tr-TR');
+    document.getElementById('stat-time').textContent = nowStr.slice(0, 5);
+
+    const incomingIds = new Set(incomingList.map(v => String(v.mmsi)));
+
+    // Bölgeden çıkan eski otomatik tekneleri temizle (manuel pinleri koru)
+    if (syncRemovals) {
+      Object.keys(vessels).forEach(id => {
+        if (!vessels[id].manual && !incomingIds.has(id)) {
+          if (vesselMarkers[id]) { map.removeLayer(vesselMarkers[id]); delete vesselMarkers[id]; }
+          if (vesselTracks[id]) { map.removeLayer(vesselTracks[id]); delete vesselTracks[id]; }
+          delete vessels[id];
+        }
+      });
+    }
+
+    incomingList.forEach(v => {
+      const id = String(v.mmsi);
+      const inBanZone = isPointInPolygon(v.lat, v.lng, OFFICIAL_BAN_POLYGON);
+      const inTavsanZone = haversineMeters(v.lat, v.lng, TAVSAN_CENTER[0], TAVSAN_CENTER[1]) <= TAVSAN_RADIUS_M;
+
+      let status = 'normal', zoneName = 'Yasak Bölge Dışı';
+      if (inBanZone) {
+        status = v.speed <= 4.5 ? 'violation' : 'warning';
+        zoneName = 'Harita-23 Resmi Yasak Bölge';
+      } else if (inTavsanZone) {
+        status = 'violation';
+        zoneName = 'Tavşan Adası Hassas Koruma Alanı';
+      }
+
+      const prev = vessels[id];
+      const history = prev ? prev.history : [];
+      const lastPt = history[history.length - 1];
+      if (!lastPt || lastPt[0] !== v.lat || lastPt[1] !== v.lng) {
+        history.push([v.lat, v.lng]);
+        if (history.length > 40) history.shift();
+      }
+
+      if ((status === 'violation' || status === 'warning') && (!prev || prev.status === 'normal')) {
+        addViolationLog({
+          time: new Date().toLocaleString('tr-TR'), name: v.name, mmsi: id,
+          lat: v.lat, lng: v.lng, speed: Number(v.speed || 0), zone: zoneName,
+          note: v.manual ? 'AIS Kapalı (Manuel İşaret)' : (v.speed <= 4.5 ? 'Avlanma Hızında İhlal Şüphesi' : 'Yasak Bölgeye Giriş')
+        });
+        playAlarmBeep();
+      }
+
+      vessels[id] = { ...v, mmsi: id, speed: Number(v.speed || 0), course: Number(v.course || 0), status, zoneName, history, updatedAt: nowStr };
+      renderVesselOnMap(vessels[id]);
+    });
+
+    const allVessels = Object.values(vessels);
+    const activeViolators = allVessels.filter(v => v.status === 'violation' || v.status === 'warning');
+    document.getElementById('stat-total').textContent = allVessels.length;
+    document.getElementById('stat-violations').textContent = activeViolators.length;
+
+    const banner = document.getElementById('alert-banner');
+    if (activeViolators.length > 0) {
+      banner.classList.add('show');
+      document.getElementById('alert-text').textContent =
+        `🚨 DİKKAT: Yasak bölgede ${activeViolators.length} tekne tespit edildi (${activeViolators.map(x => x.name).slice(0, 3).join(', ')})`;
+    } else {
+      banner.classList.remove('show');
+    }
+
+    renderVesselList();
+    if (selectedVesselId && vessels[selectedVesselId]) updateDroneCard();
+  }
+
+  function renderVesselOnMap(v) {
+    const color = v.status === 'violation' ? '#dc2626' : (v.status === 'warning' ? '#ea580c' : '#16a34a');
+    const iconHtml = `<div style="width:18px;height:18px;border-radius:50%;background:${color};border:2px solid #fff;box-shadow:0 0 8px rgba(0,0,0,0.45);display:flex;align-items:center;justify-content:center;color:#fff;font-size:10px;font-weight:bold;transform:rotate(${v.course || 0}deg);">▲</div>`;
+    const icon = L.divIcon({ html: iconHtml, className: '', iconSize: [18, 18], iconAnchor: [9, 9] });
+    const popupHtml = `<strong>${v.name}</strong> ${v.manual ? '<span style="color:#dc2626;">(AIS KAPALI)</span>' : ''}<br>MMSI: ${v.mmsi}<br>Hız: <strong>${v.speed.toFixed(1)} knot</strong> • Rota: ${Math.round(v.course)}°<br>Durum: <strong style="color:${color}">${v.zoneName}</strong><br>Koordinat: ${v.lat.toFixed(5)}, ${v.lng.toFixed(5)}`;
+
+    if (vesselMarkers[v.mmsi]) {
+      vesselMarkers[v.mmsi].setLatLng([v.lat, v.lng]).setIcon(icon).setPopupContent(popupHtml);
+    } else {
+      vesselMarkers[v.mmsi] = L.marker([v.lat, v.lng], { icon }).addTo(map).bindPopup(popupHtml).on('click', () => selectVessel(v.mmsi));
+    }
+
+    if (vesselTracks[v.mmsi]) {
+      vesselTracks[v.mmsi].setLatLngs(v.history).setStyle({ color });
+    } else {
+      vesselTracks[v.mmsi] = L.polyline(v.history, { color, weight: 2, opacity: 0.75, dashArray: '4,4' }).addTo(map);
+    }
+  }
+
+  function renderVesselList() {
+    const container = document.getElementById('vessel-list');
+    const sorted = Object.values(vessels).sort((a, b) => ({ violation: 0, warning: 1, normal: 2 }[a.status] - { violation: 0, warning: 1, normal: 2 }[b.status]));
+    if (!sorted.length) {
+      container.innerHTML = '<div class="log-item">Şu an Adalar bölgesinde takip edilen tekne görünmüyor.</div>';
+      return;
+    }
+    container.innerHTML = sorted.map(v => {
+      const tagClass = v.status === 'violation' ? 'tag-red' : (v.status === 'warning' ? 'tag-orange' : 'tag-green');
+      const tagText = v.manual ? 'AIS KAPALI' : (v.status === 'violation' ? 'AVLANMA İHLALİ' : (v.status === 'warning' ? 'BÖLGEDE SEYİR' : 'NORMAL'));
+      const isSelected = selectedVesselId === v.mmsi ? 'style="outline:2px solid #2563eb;"' : '';
+      return `<div class="vessel-card ${v.status}" ${isSelected} onclick="selectVessel('${v.mmsi}')">
+        <div class="vessel-top"><span class="vessel-name">${v.name}</span><span class="tag ${tagClass}">${tagText}</span></div>
+        <div class="vessel-meta">MMSI: ${v.mmsi} • Hız: <strong>${v.speed.toFixed(1)} kt</strong> • ${v.zoneName}<br>Konum: ${v.lat.toFixed(4)}°K, ${v.lng.toFixed(4)}°D</div>
+      </div>`;
+    }).join('');
+  }
+
+  function selectVessel(mmsi) {
+    selectedVesselId = mmsi;
+    const v = vessels[mmsi];
+    if (!v) return;
+    map.panTo([v.lat, v.lng]);
+    if (vesselMarkers[mmsi]) vesselMarkers[mmsi].openPopup();
+    renderVesselList();
+    updateDroneCard();
+  }
+
+  function focusFirstViolation() {
+    const violator = Object.values(vessels).find(v => v.status === 'violation' || v.status === 'warning');
+    if (violator) selectVessel(violator.mmsi);
+  }
+
+  function updateDroneCard() {
+    if (!isEditorMode || !selectedVesselId || !vessels[selectedVesselId]) return;
+    const v = vessels[selectedVesselId];
+    const [baseLat, baseLng] = document.getElementById('drone-base').value.split(',').map(Number);
+    const distM = haversineMeters(baseLat, baseLng, v.lat, v.lng);
+    const bearing = calculateBearing(baseLat, baseLng, v.lat, v.lng);
+    const etaSec = Math.round(distM / 9.5);
+    let statusText = 'UYGUN', statusClass = 'status-ok';
+    if (distM > 2500) { statusText = 'RİSKLİ (>2.5 km)'; statusClass = 'status-bad'; }
+    else if (distM > 1500) { statusText = 'DİKKAT (Rüzgar Kontrol)'; statusClass = 'status-warn'; }
+
+    document.getElementById('drone-target-info').innerHTML = `Seçili Hedef: <strong style="color:#fff;">${v.name}</strong> (${v.speed.toFixed(1)} kt)`;
+    document.getElementById('drone-metrics').style.display = 'grid';
+    document.getElementById('drone-actions').style.display = 'flex';
+    document.getElementById('dm-dist').textContent = distM >= 1000 ? `${(distM / 1000).toFixed(2)} km` : `${Math.round(distM)} m`;
+    document.getElementById('dm-bearing').textContent = `${Math.round(bearing)}° (${bearingToCompass(bearing)})`;
+    document.getElementById('dm-eta').textContent = `${Math.floor(etaSec / 60)} dk ${etaSec % 60} sn`;
+    const stEl = document.getElementById('dm-status'); stEl.textContent = statusText; stEl.className = statusClass;
+    document.getElementById('gmaps-link').href = `https://www.google.com/maps?q=${v.lat},${v.lng}`;
+
+    if (droneLine) map.removeLayer(droneLine);
+    if (droneBaseMarker) map.removeLayer(droneBaseMarker);
+    droneBaseMarker = L.circleMarker([baseLat, baseLng], { radius: 6, color: '#2563eb', fillColor: '#60a5fa', fillOpacity: 1 }).addTo(map).bindTooltip('DJI Mini 4K Kalkış Noktası');
+    droneLine = L.polyline([[baseLat, baseLng], [v.lat, v.lng]], { color: '#38bdf8', weight: 2, dashArray: '6, 6' }).addTo(map);
+  }
+
+  function copyNewsDraft() {
+    const v = vessels[selectedVesselId];
+    if (!v) return;
+    const draft = `[ADA GAZETESİ — İHLAL TESPİT / İHBAR ÖZETİ]\nTarih/Saat: ${new Date().toLocaleString('tr-TR')}\nTekne Adı: ${v.name}\nMMSI: ${v.mmsi}\nDurum: ${v.zoneName} (${v.manual ? 'AIS Kapalı - Görsel/Dron Tespiti' : 'AIS Takip Verisi'})\nHız / Rota: ${v.speed.toFixed(1)} knot / ${Math.round(v.course)}°\nKoordinat (Ondalık): ${v.lat.toFixed(5)}, ${v.lng.toFixed(5)}\nKoordinat (DMS): ${toDMS(v.lat, true)} - ${toDMS(v.lng, false)}\nHarita Linki: https://www.google.com/maps?q=${v.lat.toFixed(5)},${v.lng.toFixed(5)}\nYasal Dayanak: 6/1 Numaralı Su Ürünleri Tebliği (2024/20) Harita-23`;
+    navigator.clipboard.writeText(draft).then(() => showToast('Haber & Sahil Güvenlik ihbar metni panoya kopyalandı!'));
+  }
+
+  function addViolationLog(entry) {
+    violationLogs.unshift(entry);
+    document.getElementById('violation-log').innerHTML = violationLogs.slice(0, 15).map(l =>
+      `<div class="log-item"><strong>${l.time}</strong> — <span style="color:#dc2626;font-weight:700;">${l.name}</span> (${l.speed.toFixed(1)} kt)<br>${l.zone} • ${l.note}</div>`
+    ).join('');
+  }
+
+  function exportLogsCSV() {
+    if (!violationLogs.length) return showToast('Henüz kaydedilmiş ihlal yok.');
+    const header = 'TarihSaat,TekneAdi,MMSI,Enlem,Boylam,HizKnot,Bolge,Not\n';
+    const rows = violationLogs.map(l => `"${l.time}","${l.name}","${l.mmsi}",${l.lat.toFixed(5)},${l.lng.toFixed(5)},${l.speed.toFixed(1)},"${l.zone}","${l.note}"`).join('\n');
+    const blob = new Blob(["\uFEFF" + header + rows], { type: 'text/csv;charset=utf-8;' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+    a.download = `ada-gazetesi-ihlaller-${new Date().toISOString().slice(0,10)}.csv`; a.click();
+  }
+
+  function toggleManualPinMode() {
+    manualPinMode = !manualPinMode;
+    document.getElementById('btn-manual-pin').textContent = manualPinMode ? '❌ Haritaya Tıklayın (İptal)' : '📍 AIS Kapalı Tekne İşaretle';
+    showToast(manualPinMode ? 'Haritada AIS kapalı teknenin bulunduğu noktaya tıklayın.' : 'Manuel işaretleme kapatıldı.');
+  }
+
+  map.on('click', (e) => {
+    if (!manualPinMode || !isEditorMode) return;
+    const name = prompt('Tekne adı veya görsel tanım (örn. "İsimsiz Gırgır - Kırmızı Borda"):', 'AIS KAPALI GIRGIR');
+    if (!name) return;
+    const manualId = 'MANUEL-' + Math.floor(1000 + Math.random() * 9000);
+    updateVessels([{ mmsi: manualId, name: name.toUpperCase(), lat: e.latlng.lat, lng: e.latlng.lng, speed: 1.5, course: 0, manual: true }], false);
+    toggleManualPinMode();
+    selectVessel(manualId);
+  });
+
+  function setEditorMode(enabled) {
+    isEditorMode = enabled;
+    document.body.classList.toggle('editor-mode', enabled);
+    const btn = document.getElementById('btn-mode-toggle');
+    btn.classList.toggle('active', enabled);
+    btn.textContent = enabled ? 'Okur Moduna Dön' : 'Editör Moduna Geç';
+    if (!enabled) {
+      if (droneLine) map.removeLayer(droneLine);
+      if (droneBaseMarker) map.removeLayer(droneBaseMarker);
+    } else if (selectedVesselId) updateDroneCard();
+  }
+  function toggleEditorMode() { setEditorMode(!isEditorMode); }
+  function toggleSound() {
+    soundEnabled = !soundEnabled;
+    document.getElementById('btn-sound').textContent = soundEnabled ? '🔊 Alarm Sesi: Açık' : '🔇 Alarm Sesi: Kapalı';
+    if (soundEnabled) playAlarmBeep();
+  }
+
+  if (params.get('mod') === 'okur') {
+    document.getElementById('btn-mode-toggle').style.display = 'none';
+    setEditorMode(false);
+  } else if (params.get('mod') === 'editor') {
+    setEditorMode(true);
+  }
+
+  let simAngle = 0;
+  let simVessels = [
+    { mmsi: '271044101', name: 'TEST-GIRGIR-1 (İHLAL)', lat: 40.8580, lng: 29.0920, speed: 2.6, course: 120 },
+    { mmsi: '271044202', name: 'TEST-BALIKCI-2 (SEYİR)', lat: 40.8830, lng: 29.0260, speed: 6.4, course: 85 },
+    { mmsi: '271044303', name: 'TEST-TEKNE-3 (YASAL)', lat: 40.8220, lng: 29.0480, speed: 9.1, course: 280 }
+  ];
+
+  async function tick() {
+    if (LIVE_FEED_URL) {
+      try {
+        const res = await fetch(LIVE_FEED_URL);
+        const data = await res.json();
+        document.getElementById('feed-status').textContent = 'Canlı AIS Aktif';
+        updateVessels(Array.isArray(data) ? data : [], true);
+      } catch (err) {
+        document.getElementById('feed-status').textContent = 'Sunucu Bağlantısı Bekleniyor';
+      }
+      return;
+    }
+
+    document.getElementById('feed-status').textContent = 'Demo Simülasyon Modu';
+    simAngle += 0.18;
+    simVessels[0].lat = 40.8580 + Math.sin(simAngle) * 0.0025;
+    simVessels[0].lng = 29.0920 + Math.cos(simAngle) * 0.0035;
+    simVessels[0].course = ((simAngle * 180 / Math.PI) + 90) % 360;
+    simVessels[1].lng += 0.0006; if (simVessels[1].lng > 29.055) simVessels[1].lng = 29.012;
+    simVessels[2].lng -= 0.0008; if (simVessels[2].lng < 29.005) simVessels[2].lng = 29.080;
+    updateVessels(simVessels, true);
+  }
+
+  tick();
+  setInterval(tick, isDemoMode ? 3000 : 15000);
+</script>
+</body>
+</html>
