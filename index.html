@@ -62,29 +62,39 @@
     }
     .section { padding: 12px 14px; border-bottom: 1px solid #e2e8f0; }
     .section h2 {
-      font-size: 13px; text-transform: uppercase; letter-spacing: 0.5px; color: var(--muted);
+      font-size: 12px; text-transform: uppercase; letter-spacing: 0.5px; color: var(--muted);
       margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center;
     }
     .stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
     .stat-box { background: #f1f5f9; padding: 8px; border-radius: 8px; text-align: center; }
     .stat-box.danger { background: #fef2f2; color: var(--red); border: 1px solid #fecaca; }
+    .stat-box.fishing { background: #eff6ff; color: var(--blue); border: 1px solid #bfdbfe; }
     .stat-val { font-size: 20px; font-weight: 800; }
-    .stat-lbl { font-size: 11px; color: var(--muted); }
+    .stat-lbl { font-size: 10px; color: var(--muted); font-weight: 600; }
+
+    .filter-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 10px; }
+    .filter-tab {
+      padding: 7px 8px; border-radius: 6px; border: 1px solid #cbd5e1;
+      background: #f8fafc; color: #334155; font-size: 11px; font-weight: 700; cursor: pointer;
+    }
+    .filter-tab.active { background: var(--navy); color: #fff; border-color: var(--navy); }
 
     .vessel-card {
-      border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px;
-      margin-bottom: 8px; cursor: pointer; transition: 0.15s; background: #fff;
+      border: 1px solid #e2e8f0; border-radius: 8px; padding: 9px 10px;
+      margin-bottom: 7px; cursor: pointer; transition: 0.15s; background: #fff;
     }
     .vessel-card:hover { border-color: var(--blue); }
     .vessel-card.violation { border-left: 4px solid var(--red); background: #fff5f5; }
     .vessel-card.warning { border-left: 4px solid var(--orange); background: #fff7ed; }
-    .vessel-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
-    .vessel-name { font-weight: 700; font-size: 13px; }
-    .tag { font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 4px; color: #fff; }
+    .vessel-card.fishing-ok { border-left: 4px solid var(--green); }
+    .vessel-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 3px; }
+    .vessel-name { font-weight: 700; font-size: 12.5px; }
+    .tag { font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 4px; color: #fff; white-space: nowrap; }
     .tag-red { background: var(--red); }
     .tag-orange { background: var(--orange); }
     .tag-green { background: var(--green); }
-    .vessel-meta { font-size: 11px; color: #475569; line-height: 1.5; }
+    .tag-slate { background: #64748b; }
+    .vessel-meta { font-size: 11px; color: #475569; line-height: 1.45; }
 
     .editor-only { display: none; }
     body.editor-mode .editor-only { display: block; }
@@ -150,18 +160,21 @@
   <aside class="sidebar">
     <div class="section">
       <div class="stats-grid">
-        <div class="stat-box">
-          <div class="stat-val" id="stat-total">0</div>
-          <div class="stat-lbl">İzlenen Tekne</div>
+        <div class="stat-box fishing">
+          <div class="stat-val" id="stat-fishing">0</div>
+          <div class="stat-lbl">Balıkçı / Gırgır</div>
         </div>
         <div class="stat-box danger">
           <div class="stat-val" id="stat-violations">0</div>
           <div class="stat-lbl">Yasak Bölgede</div>
         </div>
         <div class="stat-box">
-          <div class="stat-val" id="stat-time">--:--</div>
-          <div class="stat-lbl">Son Güncelleme</div>
+          <div class="stat-val" id="stat-total">0</div>
+          <div class="stat-lbl">Toplam Trafik</div>
         </div>
+      </div>
+      <div style="text-align:right; font-size:10px; color:#94a3b8; margin-top:5px;">
+        Son Güncelleme: <strong id="stat-time">--:--</strong>
       </div>
     </div>
 
@@ -211,26 +224,31 @@
     </div>
 
     <div class="section">
-      <h2>Bölgedeki Tekneler</h2>
+      <h2>Adalar Deniz Trafiği</h2>
+      <div class="filter-tabs">
+        <button id="tab-all" class="filter-tab active" onclick="setFilter('all')">🚢 Tüm Gemiler (0)</button>
+        <button id="tab-fishing" class="filter-tab" onclick="setFilter('fishing')">🎣 Sadece Balıkçılar (0)</button>
+      </div>
       <div id="vessel-list">
-        <div class="log-item">Canlı veri bekleniyor...</div>
+        <div class="log-item">Canlı AIS verisi yükleniyor...</div>
       </div>
     </div>
 
     <div class="section">
-      <h2>Son İhlal Günlüğü</h2>
+      <h2>Son İhlal Günlüğü (Sadece Balıkçılar)</h2>
       <div id="violation-log">
-        <div class="log-item">Sistem başlatıldı, yasak bölge izleniyor...</div>
+        <div class="log-item">Sistem aktif, yasak bölge izleniyor...</div>
       </div>
     </div>
 
     <div class="section">
-      <h2>Harita Sınırları & Hukuki Dayanak</h2>
+      <h2>Harita Sınırları & Gemi İkonları</h2>
       <div class="legend">
         <span><i class="swatch" style="background:rgba(220,38,38,0.35); border:2px solid #dc2626;"></i> Resmi Gırgır Yasağı (6/1 Tebliğ Harita-23)</span>
-        <span><i class="swatch" style="background:rgba(234,88,12,0.30); border:2px dashed #ea580c;"></i> Tavşan Adası Hassas Koruma Alanı (Referans)</span>
-        <span><i class="swatch" style="background:#dc2626; border-radius:50%;"></i> Yasak Bölgede İhlal / Avlanma Şüphesi</span>
-        <span><i class="swatch" style="background:#16a34a; border-radius:50%;"></i> Yasak Bölge Dışında Normal Seyir</span>
+        <span><i class="swatch" style="background:rgba(234,88,12,0.30); border:2px dashed #ea580c;"></i> Tavşan Adası Hassas Koruma Alanı</span>
+        <span><i class="swatch" style="background:#dc2626; border-radius:50%;"></i> Yasak Bölgede Balıkçı / Gırgır İhlali</span>
+        <span><i class="swatch" style="background:#16a34a; border-radius:50%;"></i> Yasak Bölge Dışında Balıkçı Teknesi</span>
+        <span><i class="swatch" style="background:#0284c7; border-radius:50%;"></i> Vapur / Yat / Yük Gemisi (Alarm Vermez)</span>
       </div>
     </div>
   </aside>
@@ -244,27 +262,25 @@
   const isDemoMode = params.get('demo') === '1';
   const LIVE_FEED_URL = isDemoMode ? "" : "/vessels.json";
 
-  // 6/1 Numaralı Tebliğ (2024/20) Harita-23 Resmi 5 Köşe Noktası
   const OFFICIAL_BAN_POLYGON = [
-    [40.961400, 29.072117], // 1. Caddebostan Sahili
-    [40.892100, 29.016900], // 2. Kınalıada Kuzeybatısı
-    [40.832183, 29.122800], // 3. Büyükada Güney Açığı
-    [40.848200, 29.150100], // 4. Sedef Adası Doğu Ucu
-    [40.901300, 29.157600]  // 5. Kartal Sahili
+    [40.961400, 29.072117], // Caddebostan
+    [40.892100, 29.016900], // Kınalıada KB
+    [40.832183, 29.122800], // Büyükada Güney
+    [40.848200, 29.150100], // Sedef Doğu
+    [40.901300, 29.157600]  // Kartal
   ];
-
   const TAVSAN_CENTER = [40.8186, 29.1117];
   const TAVSAN_RADIUS_M = 1570;
 
   let isEditorMode = false, soundEnabled = false, manualPinMode = false;
+  let currentFilter = params.get('filtre') === 'balikci' ? 'fishing' : 'all';
   let selectedVesselId = null;
   let vessels = {}, vesselMarkers = {}, vesselTracks = {}, violationLogs = [];
   let droneLine = null, droneBaseMarker = null;
 
-  // HARİTA KURULUMU (403 engeli olmayan hızlı Carto + Esri Deniz & Uydu katmanları)
   const map = L.map('map', { zoomControl: true }).setView([40.875, 29.095], 12);
 
-  const cartoLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
+  const streetLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
     attribution: '&copy; Esri | Ada Gazetesi', maxZoom: 19
   }).addTo(map);
 
@@ -281,7 +297,7 @@
   }).addTo(map);
 
   L.control.layers(
-    { "Adalar Haritası (Standart)": cartoLayer, "Deniz & Derinlik Haritası": oceanLayer, "Uydu Görünümü": satLayer },
+    { "Adalar Haritası (Standart)": streetLayer, "Deniz & Derinlik Haritası": oceanLayer, "Uydu Görünümü": satLayer },
     { "Deniz Fenerleri / İşaretler (OpenSeaMap)": openSeaMap },
     { position: 'topleft' }
   ).addTo(map);
@@ -293,6 +309,20 @@
   L.circle(TAVSAN_CENTER, {
     radius: TAVSAN_RADIUS_M, color: '#ea580c', weight: 2, dashArray: '6, 6', fillColor: '#ea580c', fillOpacity: 0.14
   }).addTo(map).bindPopup('<strong>Tavşan (Balıkçı) Adası</strong><br>Kesin Korunacak Hassas Alan (Referans Sınır)');
+
+  // Gemi Tipi Sınıflandırma (MyShipTracking Grup Kodları + Yerel AIS Kodları)
+  function classifyVessel(v) {
+    if (v.manual) return { isFishing: true, label: 'AIS Kapalı Gırgır', color: '#dc2626' };
+    const t = Number(v.vtype || 0);
+    if (t === 10 || t === 30) return { isFishing: true, label: 'Balıkçı / Gırgır', color: '#16a34a' };
+    if (t === 6 || (t >= 60 && t <= 69)) return { isFishing: false, label: 'Vapur / Yolcu', color: '#0284c7' };
+    if (t === 4 || (t >= 40 && t <= 49)) return { isFishing: false, label: 'Hızlı Tekne', color: '#0284c7' };
+    if (t === 7 || (t >= 70 && t <= 79)) return { isFishing: false, label: 'Yük Gemisi', color: '#475569' };
+    if (t === 8 || (t >= 80 && t <= 89)) return { isFishing: false, label: 'Tanker', color: '#7c3aed' };
+    if (t === 9 || t === 36 || t === 37) return { isFishing: false, label: 'Yat / Gezi', color: '#0d9488' };
+    if (t === 3 || t === 31 || t === 32 || t === 50 || t === 52) return { isFishing: false, label: 'Römorkör / Kılavuz', color: '#64748b' };
+    return { isFishing: false, label: 'Diğer Tekne', color: '#64748b' };
+  }
 
   function isPointInPolygon(lat, lng, poly) {
     let inside = false;
@@ -344,13 +374,18 @@
     setTimeout(() => { t.style.display = 'none'; }, 2800);
   }
 
+  function setFilter(mode) {
+    currentFilter = mode;
+    document.getElementById('tab-all').classList.toggle('active', mode === 'all');
+    document.getElementById('tab-fishing').classList.toggle('active', mode === 'fishing');
+    rerenderAll();
+  }
+
   function updateVessels(incomingList, syncRemovals = true) {
     const nowStr = new Date().toLocaleTimeString('tr-TR');
     document.getElementById('stat-time').textContent = nowStr.slice(0, 5);
-
     const incomingIds = new Set(incomingList.map(v => String(v.mmsi)));
 
-    // Bölgeden çıkan eski otomatik tekneleri temizle (manuel pinleri koru)
     if (syncRemovals) {
       Object.keys(vessels).forEach(id => {
         if (!vessels[id].manual && !incomingIds.has(id)) {
@@ -363,16 +398,21 @@
 
     incomingList.forEach(v => {
       const id = String(v.mmsi);
+      const typeInfo = classifyVessel(v);
       const inBanZone = isPointInPolygon(v.lat, v.lng, OFFICIAL_BAN_POLYGON);
       const inTavsanZone = haversineMeters(v.lat, v.lng, TAVSAN_CENTER[0], TAVSAN_CENTER[1]) <= TAVSAN_RADIUS_M;
 
-      let status = 'normal', zoneName = 'Yasak Bölge Dışı';
-      if (inBanZone) {
-        status = v.speed <= 4.5 ? 'violation' : 'warning';
-        zoneName = 'Harita-23 Resmi Yasak Bölge';
-      } else if (inTavsanZone) {
-        status = 'violation';
-        zoneName = 'Tavşan Adası Hassas Koruma Alanı';
+      let status = 'other', zoneName = inBanZone ? 'Adalar Yasak Alanı İçi' : 'Yasak Bölge Dışı';
+      if (typeInfo.isFishing) {
+        if (inBanZone) {
+          status = Number(v.speed || 0) <= 4.5 ? 'violation' : 'warning';
+          zoneName = 'Harita-23 Resmi Yasak Bölge';
+        } else if (inTavsanZone) {
+          status = 'violation';
+          zoneName = 'Tavşan Adası Hassas Koruma Alanı';
+        } else {
+          status = 'fishing-ok';
+        }
       }
 
       const prev = vessels[id];
@@ -380,69 +420,101 @@
       const lastPt = history[history.length - 1];
       if (!lastPt || lastPt[0] !== v.lat || lastPt[1] !== v.lng) {
         history.push([v.lat, v.lng]);
-        if (history.length > 40) history.shift();
+        if (history.length > 35) history.shift();
       }
 
-      if ((status === 'violation' || status === 'warning') && (!prev || prev.status === 'normal')) {
+      if ((status === 'violation' || status === 'warning') && (!prev || (prev.status !== 'violation' && prev.status !== 'warning'))) {
         addViolationLog({
           time: new Date().toLocaleString('tr-TR'), name: v.name, mmsi: id,
           lat: v.lat, lng: v.lng, speed: Number(v.speed || 0), zone: zoneName,
-          note: v.manual ? 'AIS Kapalı (Manuel İşaret)' : (v.speed <= 4.5 ? 'Avlanma Hızında İhlal Şüphesi' : 'Yasak Bölgeye Giriş')
+          note: v.manual ? 'AIS Kapalı (Manuel İşaret)' : (Number(v.speed || 0) <= 4.5 ? 'Avlanma Hızında İhlal Şüphesi' : 'Balıkçı Teknesi Yasak Bölgeye Girdi')
         });
         playAlarmBeep();
       }
 
-      vessels[id] = { ...v, mmsi: id, speed: Number(v.speed || 0), course: Number(v.course || 0), status, zoneName, history, updatedAt: nowStr };
-      renderVesselOnMap(vessels[id]);
+      vessels[id] = {
+        ...v, mmsi: id, speed: Number(v.speed || 0), course: Number(v.course || 0),
+        isFishing: typeInfo.isFishing, typeLabel: typeInfo.label, baseColor: typeInfo.color,
+        status, zoneName, history, updatedAt: nowStr
+      };
     });
 
-    const allVessels = Object.values(vessels);
-    const activeViolators = allVessels.filter(v => v.status === 'violation' || v.status === 'warning');
-    document.getElementById('stat-total').textContent = allVessels.length;
-    document.getElementById('stat-violations').textContent = activeViolators.length;
+    rerenderAll();
+  }
+
+  function rerenderAll() {
+    const all = Object.values(vessels);
+    const fishingList = all.filter(v => v.isFishing);
+    const violators = fishingList.filter(v => v.status === 'violation' || v.status === 'warning');
+
+    document.getElementById('stat-fishing').textContent = fishingList.length;
+    document.getElementById('stat-violations').textContent = violators.length;
+    document.getElementById('stat-total').textContent = all.length;
+    document.getElementById('tab-all').textContent = `🚢 Tüm Gemiler (${all.length})`;
+    document.getElementById('tab-fishing').textContent = `🎣 Sadece Balıkçılar (${fishingList.length})`;
 
     const banner = document.getElementById('alert-banner');
-    if (activeViolators.length > 0) {
+    if (violators.length > 0) {
       banner.classList.add('show');
       document.getElementById('alert-text').textContent =
-        `🚨 DİKKAT: Yasak bölgede ${activeViolators.length} tekne tespit edildi (${activeViolators.map(x => x.name).slice(0, 3).join(', ')})`;
+        `🚨 DİKKAT: Yasak bölgede ${violators.length} balıkçı/gırgır teknesi tespit edildi (${violators.map(x => x.name).slice(0, 3).join(', ')})`;
     } else {
       banner.classList.remove('show');
     }
+
+    all.forEach(v => {
+      const visible = currentFilter === 'all' || v.isFishing;
+      if (visible) {
+        renderVesselOnMap(v);
+      } else {
+        if (vesselMarkers[v.mmsi]) { map.removeLayer(vesselMarkers[v.mmsi]); delete vesselMarkers[v.mmsi]; }
+        if (vesselTracks[v.mmsi]) { map.removeLayer(vesselTracks[v.mmsi]); delete vesselTracks[v.mmsi]; }
+      }
+    });
 
     renderVesselList();
     if (selectedVesselId && vessels[selectedVesselId]) updateDroneCard();
   }
 
   function renderVesselOnMap(v) {
-    const color = v.status === 'violation' ? '#dc2626' : (v.status === 'warning' ? '#ea580c' : '#16a34a');
-    const iconHtml = `<div style="width:18px;height:18px;border-radius:50%;background:${color};border:2px solid #fff;box-shadow:0 0 8px rgba(0,0,0,0.45);display:flex;align-items:center;justify-content:center;color:#fff;font-size:10px;font-weight:bold;transform:rotate(${v.course || 0}deg);">▲</div>`;
-    const icon = L.divIcon({ html: iconHtml, className: '', iconSize: [18, 18], iconAnchor: [9, 9] });
-    const popupHtml = `<strong>${v.name}</strong> ${v.manual ? '<span style="color:#dc2626;">(AIS KAPALI)</span>' : ''}<br>MMSI: ${v.mmsi}<br>Hız: <strong>${v.speed.toFixed(1)} knot</strong> • Rota: ${Math.round(v.course)}°<br>Durum: <strong style="color:${color}">${v.zoneName}</strong><br>Koordinat: ${v.lat.toFixed(5)}, ${v.lng.toFixed(5)}`;
+    const color = v.status === 'violation' ? '#dc2626' : (v.status === 'warning' ? '#ea580c' : v.baseColor);
+    const size = v.isFishing ? 20 : 13;
+    const fontSize = v.isFishing ? 10 : 7;
+    const opacity = v.isFishing ? 1 : 0.85;
+    const iconHtml = `<div style="width:${size}px;height:${size}px;border-radius:50%;background:${color};opacity:${opacity};border:2px solid #fff;box-shadow:0 0 6px rgba(0,0,0,0.4);display:flex;align-items:center;justify-content:center;color:#fff;font-size:${fontSize}px;font-weight:bold;transform:rotate(${v.course || 0}deg);">▲</div>`;
+    const icon = L.divIcon({ html: iconHtml, className: '', iconSize: [size, size], iconAnchor: [size/2, size/2] });
+    const popupHtml = `<strong>${v.name}</strong><br>Tip: <strong>${v.typeLabel}</strong><br>MMSI: ${v.mmsi}<br>Hız: <strong>${v.speed.toFixed(1)} knot</strong> • Rota: ${Math.round(v.course)}°<br>Durum: <strong style="color:${color}">${v.zoneName}</strong><br>Koordinat: ${v.lat.toFixed(5)}, ${v.lng.toFixed(5)}`;
 
     if (vesselMarkers[v.mmsi]) {
       vesselMarkers[v.mmsi].setLatLng([v.lat, v.lng]).setIcon(icon).setPopupContent(popupHtml);
     } else {
-      vesselMarkers[v.mmsi] = L.marker([v.lat, v.lng], { icon }).addTo(map).bindPopup(popupHtml).on('click', () => selectVessel(v.mmsi));
+      vesselMarkers[v.mmsi] = L.marker([v.lat, v.lng], { icon, zIndexOffset: v.isFishing ? 500 : 0 })
+        .addTo(map).bindPopup(popupHtml).on('click', () => selectVessel(v.mmsi));
     }
 
-    if (vesselTracks[v.mmsi]) {
-      vesselTracks[v.mmsi].setLatLngs(v.history).setStyle({ color });
-    } else {
-      vesselTracks[v.mmsi] = L.polyline(v.history, { color, weight: 2, opacity: 0.75, dashArray: '4,4' }).addTo(map);
+    if (v.isFishing) {
+      if (vesselTracks[v.mmsi]) vesselTracks[v.mmsi].setLatLngs(v.history).setStyle({ color });
+      else vesselTracks[v.mmsi] = L.polyline(v.history, { color, weight: 2, opacity: 0.8, dashArray: '4,4' }).addTo(map);
     }
   }
 
   function renderVesselList() {
     const container = document.getElementById('vessel-list');
-    const sorted = Object.values(vessels).sort((a, b) => ({ violation: 0, warning: 1, normal: 2 }[a.status] - { violation: 0, warning: 1, normal: 2 }[b.status]));
-    if (!sorted.length) {
-      container.innerHTML = '<div class="log-item">Şu an Adalar bölgesinde takip edilen tekne görünmüyor.</div>';
+    const rank = { violation: 0, warning: 1, 'fishing-ok': 2, other: 3 };
+    const filtered = Object.values(vessels)
+      .filter(v => currentFilter === 'all' || v.isFishing)
+      .sort((a, b) => rank[a.status] - rank[b.status]);
+
+    if (!filtered.length) {
+      container.innerHTML = `<div class="log-item">${currentFilter === 'fishing'
+        ? 'Şu an Adalar çevresinde AIS sinyali açık balıkçı/gırgır teknesi görünmüyor.'
+        : 'Şu an Adalar bölgesinde tekne görünmüyor.'}</div>`;
       return;
     }
-    container.innerHTML = sorted.map(v => {
-      const tagClass = v.status === 'violation' ? 'tag-red' : (v.status === 'warning' ? 'tag-orange' : 'tag-green');
-      const tagText = v.manual ? 'AIS KAPALI' : (v.status === 'violation' ? 'AVLANMA İHLALİ' : (v.status === 'warning' ? 'BÖLGEDE SEYİR' : 'NORMAL'));
+
+    container.innerHTML = filtered.slice(0, 60).map(v => {
+      const tagClass = v.status === 'violation' ? 'tag-red' : (v.status === 'warning' ? 'tag-orange' : (v.status === 'fishing-ok' ? 'tag-green' : 'tag-slate'));
+      const tagText = v.manual ? 'AIS KAPALI' : (v.status === 'violation' ? 'AVLANMA İHLALİ' : (v.status === 'warning' ? 'YASAK BÖLGEDE' : v.typeLabel.toUpperCase()));
       const isSelected = selectedVesselId === v.mmsi ? 'style="outline:2px solid #2563eb;"' : '';
       return `<div class="vessel-card ${v.status}" ${isSelected} onclick="selectVessel('${v.mmsi}')">
         <div class="vessel-top"><span class="vessel-name">${v.name}</span><span class="tag ${tagClass}">${tagText}</span></div>
@@ -477,7 +549,7 @@
     if (distM > 2500) { statusText = 'RİSKLİ (>2.5 km)'; statusClass = 'status-bad'; }
     else if (distM > 1500) { statusText = 'DİKKAT (Rüzgar Kontrol)'; statusClass = 'status-warn'; }
 
-    document.getElementById('drone-target-info').innerHTML = `Seçili Hedef: <strong style="color:#fff;">${v.name}</strong> (${v.speed.toFixed(1)} kt)`;
+    document.getElementById('drone-target-info').innerHTML = `Seçili Hedef: <strong style="color:#fff;">${v.name}</strong> (${v.typeLabel})`;
     document.getElementById('drone-metrics').style.display = 'grid';
     document.getElementById('drone-actions').style.display = 'flex';
     document.getElementById('dm-dist').textContent = distM >= 1000 ? `${(distM / 1000).toFixed(2)} km` : `${Math.round(distM)} m`;
@@ -495,7 +567,7 @@
   function copyNewsDraft() {
     const v = vessels[selectedVesselId];
     if (!v) return;
-    const draft = `[ADA GAZETESİ — İHLAL TESPİT / İHBAR ÖZETİ]\nTarih/Saat: ${new Date().toLocaleString('tr-TR')}\nTekne Adı: ${v.name}\nMMSI: ${v.mmsi}\nDurum: ${v.zoneName} (${v.manual ? 'AIS Kapalı - Görsel/Dron Tespiti' : 'AIS Takip Verisi'})\nHız / Rota: ${v.speed.toFixed(1)} knot / ${Math.round(v.course)}°\nKoordinat (Ondalık): ${v.lat.toFixed(5)}, ${v.lng.toFixed(5)}\nKoordinat (DMS): ${toDMS(v.lat, true)} - ${toDMS(v.lng, false)}\nHarita Linki: https://www.google.com/maps?q=${v.lat.toFixed(5)},${v.lng.toFixed(5)}\nYasal Dayanak: 6/1 Numaralı Su Ürünleri Tebliği (2024/20) Harita-23`;
+    const draft = `[ADA GAZETESİ — İHLAL TESPİT / İHBAR ÖZETİ]\nTarih/Saat: ${new Date().toLocaleString('tr-TR')}\nTekne Adı: ${v.name} (${v.typeLabel})\nMMSI: ${v.mmsi}\nDurum: ${v.zoneName}\nHız / Rota: ${v.speed.toFixed(1)} knot / ${Math.round(v.course)}°\nKoordinat (Ondalık): ${v.lat.toFixed(5)}, ${v.lng.toFixed(5)}\nKoordinat (DMS): ${toDMS(v.lat, true)} - ${toDMS(v.lng, false)}\nHarita Linki: https://www.google.com/maps?q=${v.lat.toFixed(5)},${v.lng.toFixed(5)}\nYasal Dayanak: 6/1 Numaralı Su Ürünleri Tebliği (2024/20) Harita-23`;
     navigator.clipboard.writeText(draft).then(() => showToast('Haber & Sahil Güvenlik ihbar metni panoya kopyalandı!'));
   }
 
@@ -526,7 +598,7 @@
     const name = prompt('Tekne adı veya görsel tanım (örn. "İsimsiz Gırgır - Kırmızı Borda"):', 'AIS KAPALI GIRGIR');
     if (!name) return;
     const manualId = 'MANUEL-' + Math.floor(1000 + Math.random() * 9000);
-    updateVessels([{ mmsi: manualId, name: name.toUpperCase(), lat: e.latlng.lat, lng: e.latlng.lng, speed: 1.5, course: 0, manual: true }], false);
+    updateVessels([{ mmsi: manualId, name: name.toUpperCase(), lat: e.latlng.lat, lng: e.latlng.lng, speed: 1.5, course: 0, vtype: 30, manual: true }], false);
     toggleManualPinMode();
     selectVessel(manualId);
   });
@@ -555,39 +627,21 @@
   } else if (params.get('mod') === 'editor') {
     setEditorMode(true);
   }
-
-  let simAngle = 0;
-  let simVessels = [
-    { mmsi: '271044101', name: 'TEST-GIRGIR-1 (İHLAL)', lat: 40.8580, lng: 29.0920, speed: 2.6, course: 120 },
-    { mmsi: '271044202', name: 'TEST-BALIKCI-2 (SEYİR)', lat: 40.8830, lng: 29.0260, speed: 6.4, course: 85 },
-    { mmsi: '271044303', name: 'TEST-TEKNE-3 (YASAL)', lat: 40.8220, lng: 29.0480, speed: 9.1, course: 280 }
-  ];
+  setFilter(currentFilter);
 
   async function tick() {
-    if (LIVE_FEED_URL) {
-      try {
-        const res = await fetch(LIVE_FEED_URL);
-        const data = await res.json();
-        document.getElementById('feed-status').textContent = 'Canlı AIS Aktif';
-        updateVessels(Array.isArray(data) ? data : [], true);
-      } catch (err) {
-        document.getElementById('feed-status').textContent = 'Sunucu Bağlantısı Bekleniyor';
-      }
-      return;
+    try {
+      const res = await fetch(LIVE_FEED_URL);
+      const data = await res.json();
+      document.getElementById('feed-status').textContent = 'Canlı AIS Aktif';
+      updateVessels(Array.isArray(data) ? data : [], true);
+    } catch (err) {
+      document.getElementById('feed-status').textContent = 'Bağlantı Bekleniyor';
     }
-
-    document.getElementById('feed-status').textContent = 'Demo Simülasyon Modu';
-    simAngle += 0.18;
-    simVessels[0].lat = 40.8580 + Math.sin(simAngle) * 0.0025;
-    simVessels[0].lng = 29.0920 + Math.cos(simAngle) * 0.0035;
-    simVessels[0].course = ((simAngle * 180 / Math.PI) + 90) % 360;
-    simVessels[1].lng += 0.0006; if (simVessels[1].lng > 29.055) simVessels[1].lng = 29.012;
-    simVessels[2].lng -= 0.0008; if (simVessels[2].lng < 29.005) simVessels[2].lng = 29.080;
-    updateVessels(simVessels, true);
   }
 
   tick();
-  setInterval(tick, isDemoMode ? 3000 : 15000);
+  setInterval(tick, 15000);
 </script>
 </body>
 </html>
